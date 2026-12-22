@@ -16,7 +16,10 @@
         <p class="organization">Northern Mindanao Regional Blood Center</p>
         <h1>NVBSP Barcode Print Tracker</h1>
       </div>
-      <a href="../nvbsp_donation_series_report.html">September 2026 QA report</a>
+      <div class="actions">
+        <a id="qa-report-link" href="../nvbsp_donation_series_report.html" target="_blank" rel="noopener">QA report</a>
+        <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+      </div>
     </div>
   </header>
   <main class="wrap">
@@ -32,32 +35,39 @@
       </form>
     </section>
 
-    <button id="sign-out" class="secondary standalone" type="button" hidden>Sign out</button>
-
     <div id="tracker" hidden>
       <section class="panel inventory-panel" aria-labelledby="inventory-title">
-        <h2 id="inventory-title">Barcode series inventory</h2>
-        <details id="incoming-series">
-          <summary>Add incoming series</summary>
-          <form id="series-form">
-            <fieldset id="series-fields" disabled>
-              <p>Enter the first and last barcode IDs of the assigned series. Both IDs are included.</p>
-              <div class="fields series-fields">
-                <label>First barcode ID
-                  <input name="first" type="text" required autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24">
-                </label>
-                <label>Last barcode ID
-                  <input name="last" type="text" required autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24">
-                </label>
-              </div>
+        <div class="section-heading">
+          <h2 id="inventory-title">Barcode series inventory</h2>
+          <button id="add-series" type="button" aria-expanded="false" aria-controls="series-form">+ Add new series</button>
+        </div>
+        <form id="series-form" hidden>
+          <fieldset id="series-fields" disabled>
+            <legend>New barcode series</legend>
+            <p>Enter the assigned range using full NVBSP IDs or 11-digit serials. Saving adds the series to inventory with zero printed.</p>
+            <div class="fields batch-fields">
+              <label>First barcode ID
+                <input name="first" type="text" required autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Scan or type an ID">
+              </label>
+              <label>Last barcode ID
+                <input name="last" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Inclusive">
+              </label>
+              <span class="or">or</span>
+              <label>Quantity
+                <input name="quantity" type="text" inputmode="numeric" autocomplete="off" placeholder="Number of IDs">
+              </label>
+            </div>
+            <output class="range-preview" aria-live="polite"></output>
+            <div class="actions">
               <button type="submit">Save to inventory</button>
-            </fieldset>
-          </form>
-        </details>
+              <button type="button" class="secondary" id="cancel-series">Cancel</button>
+            </div>
+          </fieldset>
+        </form>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Barcode series inventory table">
           <table>
             <thead>
-              <tr><th scope="col">First barcode</th><th scope="col">Last barcode</th><th scope="col">Allocated</th></tr>
+              <tr><th scope="col">First barcode</th><th scope="col">Last barcode</th><th scope="col">Allocated</th><th scope="col">Series</th></tr>
             </thead>
             <tbody id="inventory"></tbody>
           </table>
@@ -76,7 +86,10 @@
           <h2>Next barcode to print</h2>
           <output id="next" class="barcode">—</output>
           <p id="next-note"></p>
-          <button id="copy-next" class="secondary" type="button" disabled>Copy barcode</button>
+          <div class="actions">
+            <button id="use-next" type="button" disabled>Use next ID</button>
+            <button id="copy-next" class="secondary" type="button" disabled>Copy barcode</button>
+          </div>
         </article>
         <article class="panel">
           <h2>Highest printed barcode</h2>
@@ -91,20 +104,25 @@
 
       <section class="panel form-panel">
         <h2>Record printed barcodes</h2>
-        <p>Scan or enter the first printed ID. For a continuous batch, enter the last printed ID too.</p>
-        <p>Before using the next ID, make sure prints after the September 28, 2026 QA report are recorded.</p>
+        <p>Record only the IDs you printed. For one barcode, enter just the first ID. For a continuous run, add the last ID or quantity.</p>
+        <p id="archive-note" hidden>Before using the next ID, make sure prints after the September 28, 2026 QA report are recorded.</p>
         <form id="record-form">
           <fieldset id="record-fields" disabled>
-            <div class="fields">
+            <div class="fields batch-fields">
               <label>First barcode ID
                 <input name="first" type="text" required autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Scan or type an ID">
               </label>
-              <label>Last barcode ID (optional)
-                <input name="last" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Leave blank for one barcode">
+              <label>Last barcode ID
+                <input name="last" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Inclusive">
               </label>
-              <label>Print date <input name="printedOn" type="date" required></label>
+              <span class="or">or</span>
+              <label>Quantity
+                <input name="quantity" type="text" inputmode="numeric" autocomplete="off" placeholder="Number printed">
+              </label>
             </div>
+            <output class="range-preview" aria-live="polite"></output>
             <div class="fields">
+              <label>Print date <input name="printedOn" type="date" required></label>
               <label>Printed by
                 <input name="printedBy" type="text" maxlength="120" required>
               </label>
