@@ -139,9 +139,12 @@ async function loadReport() {
 
     const allocations = await allRows(() => client.from("nvbsp_print_allocations").select("first_serial,last_serial"), false);
     if (request !== version) return;
-    const allocation = allocations.find(({ first_serial }) => String(first_serial) === series.value) ?? allocations[0];
+    const selected = series.value || new URLSearchParams(location.hash.slice(1)).get("series");
+    const allocation = selected
+      ? allocations.find(({ first_serial }) => String(first_serial) === selected)
+      : allocations[0];
     if (!allocation) {
-      showArchive("September 28 archive. No current barcode series found.");
+      showArchive("September 28 archive. The requested barcode series is unavailable.");
       return;
     }
     series.replaceChildren(...allocations.map(({ first_serial, last_serial }) => new Option(

@@ -37,6 +37,82 @@ function parseBarcode(input) {
   return Number(match[1]);
 }
 
+function selectedSeries() {
+  return allocations.find((entry) => entry.first_serial === Number(allocationSelect.value));
+}
+
+// Preview and submit share the same inclusive range calculation.
+function readRange(form) {
+  const { first, last, quantity } = form.elements;
+  const start = parseBarcode(first.value);
+  const endId = last.value.trim();
+  const count = quantity.value.trim();
+  if (count && endId) throw new Error("Use either the last barcode ID or the quantity. Clear one field.");
+  if (count && (!/^\d+$/.test(count) || Number(count) < 1)) {
+    throw new Error("Quantity must be a positive whole number.");
+  }
+  if (form === seriesForm && !endId && !count) {
+    throw new Error("Enter the last barcode ID or the quantity assigned.");
+  }
+  const end = endId ? parseBarcode(endId) : start + Number(count || 1) - 1;
+  if (end > 99999999999) throw new Error("This quantity would exceed the 11-digit serial limit.");
+  if (end < start) throw new Error("The last barcode must be at or after the first barcode.");
+
+  const overlaps = (row) => start <= row.last_serial && end >= row.first_serial;
+  if (form === seriesForm) {
+    const conflict = allocations.find(overlaps);
+    if (conflict) {
+      throw new Error("Already in inventory or overlapping " +
+        barcode(conflict.first_serial) + " to " + barcode(conflict.last_serial) + ".");
+    }
+  } else {
+    const series = selectedSeries();
+    if (!series || start < series.first_serial || end > series.last_serial) {
+      throw new Error("The entire print run must be within the selected series.");
+    }
+    if (snapshot?.next == null || start < snapshot.next || snapshot.records.some(overlaps)) {
+      throw new Error("This run overlaps recorded barcodes. Check the print history.");
+    }
+  }
+  return { start, end, count: end - start + 1 };
+}
+
+function previewRange(form) {
+  const output = form.querySelector(".range-preview");
+  const submit = form.querySelector("button[type=submit]");
+  const { first, last, quantity } = form.elements;
+  const empty = ![first, last, quantity].some((input) => input.value.trim());
+  output.removeAttribute("data-error");
+  submit.disabled = true;
+  if (form === recordForm && !snapshot) {
+    output.textContent = "Select a saved series to record a print run.";
+  } else if (form === recordForm && snapshot.next == null) {
+    output.textContent = "This series is fully recorded. Select another series or add a new one.";
+  } else if (empty) {
+    output.textContent = "The ID range and total will appear here before you save.";
+  } else {
+    try {
+      const { start, end, count } = readRange(form);
+      output.textContent = count === 1 ? barcode(start) + " · 1 barcode" :
+        barcode(start) + " to " + barcode(end) + " · " + quantityFormatter.format(count) + " barcodes";
+      submit.disabled = false;
+    } catch (error) {
+      output.textContent = error.message;
+      output.setAttribute("data-error", "");
+    }
+  }
+}
+
+function toggleSeriesForm(open) {
+  seriesForm.hidden = !open;
+  element("add-series").setAttribute("aria-expanded", String(open));
+  if (open) {
+    showStatus();
+    previewRange(seriesForm);
+    seriesForm.elements.first.focus();
+  }
+}
+
 function manilaToday() {
   const parts = Object.fromEntries(dateFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
   return [parts.year, parts.month, parts.day].join("-");
@@ -51,11 +127,14 @@ function setPrintDate(reset = false) {
 function syncControls() {
   allocationSelect.disabled = busy || !allocations.length;
   element("refresh").disabled = busy;
+  element("add-series").disabled = busy;
   element("series-fields").disabled = busy;
-  element("record-fields").disabled = busy || !snapshot;
+  element("record-fields").disabled = busy || snapshot?.next == null;
   element("copy-next").disabled = busy || snapshot?.next == null;
+  element("use-next").disabled = busy || snapshot?.next == null;
   element("previous").disabled = busy || !snapshot || cursors.length === 1;
   element("more").disabled = busy || !snapshot || snapshot.records.length <= pageSize;
+  for (const button of element("inventory").querySelectorAll("button")) button.disabled = busy;
   for (const fields of document.querySelectorAll(".receipt-fields")) fields.disabled = busy;
 }
 
@@ -95,7 +174,16 @@ function renderReceipt(cell, record) {
   cell.append(details);
 }
 
+// On small screens each row stacks vertically. Reuse the table headers as labels.
+function labelRow(row) {
+  const headings = row.closest("table").tHead.rows[0].cells;
+  for (const cell of row.cells) cell.dataset.label = headings[cell.cellIndex].textContent;
+}
+
 function renderSnapshot() {
+  previewRange(recordForm);
+  element("archive-note").hidden = allocationSelect.value !== "20269249951";
+  element("qa-report-link").hash = allocationSelect.value ? "series=" + allocationSelect.value : "";
   element("next").textContent = barcode(snapshot?.next);
   element("highest").textContent = barcode(snapshot?.highest);
   element("printed").textContent = snapshot ? quantityFormatter.format(snapshot.printed) : "—";
@@ -121,6 +209,7 @@ function renderSnapshot() {
     for (const value of values) row.insertCell().textContent = value;
     renderReceipt(row.insertCell(), record);
     row.insertCell().textContent = record.remarks || "—";
+    labelRow(row);
   }
   syncControls();
 }
@@ -145,18 +234,36 @@ function lock(task) {
 }
 
 function renderInventory() {
+  previewRange(seriesForm);
   const table = element("inventory");
   table.replaceChildren();
   if (!allocations.length) {
     const cell = table.insertRow().insertCell();
-    cell.colSpan = 3;
-    cell.textContent = "No barcode series in inventory.";
+    cell.colSpan = 4;
+    cell.textContent = "No barcode series yet. Select Add new series to enter your first allocation.";
   }
   for (const { first_serial, last_serial } of allocations) {
     const row = table.insertRow();
     row.insertCell().textContent = barcode(first_serial);
     row.insertCell().textContent = barcode(last_serial);
     row.insertCell().textContent = quantityFormatter.format(last_serial - first_serial + 1);
+    const action = row.insertCell();
+    if (first_serial === Number(allocationSelect.value)) {
+      row.className = "selected";
+      action.textContent = "Selected";
+    } else {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = "Use series";
+      button.setAttribute("aria-label", "Use series starting at " + barcode(first_serial));
+      button.addEventListener("click", () => {
+        allocationSelect.value = String(first_serial);
+        selectSeries();
+      });
+      action.append(button);
+    }
+    labelRow(row);
   }
 }
 
@@ -213,7 +320,7 @@ function showLogin() {
   busy = false;
   allocationSelect.replaceChildren();
   seriesForm.reset();
-  element("incoming-series").open = false;
+  toggleSeriesForm(false);
   renderInventory();
   recordForm.reset();
   renderSnapshot();
@@ -289,13 +396,39 @@ element("refresh").addEventListener("click", refresh);
 window.addEventListener("focus", () => {
   if (Date.now() - lastRefresh > 15000) refresh();
 });
-allocationSelect.addEventListener("change", lock(async (session) => {
+const selectSeries = lock(async (session) => {
   recordForm.reset();
   setPrintDate(true);
+  renderInventory();
   showStatus("Loading print records…");
   await loadSnapshot(session);
   if (session === activeUser) showStatus();
-}));
+});
+allocationSelect.addEventListener("change", selectSeries);
+element("add-series").addEventListener("click", () => toggleSeriesForm(seriesForm.hidden));
+element("cancel-series").addEventListener("click", () => {
+  seriesForm.reset();
+  toggleSeriesForm(false);
+  element("add-series").focus();
+});
+element("use-next").addEventListener("click", () => {
+  if (snapshot?.next == null) return;
+  recordForm.elements.first.value = barcode(snapshot.next);
+  previewRange(recordForm);
+  recordForm.elements.last.focus();
+});
+for (const form of [seriesForm, recordForm]) {
+  const fields = form.querySelector(".batch-fields");
+  fields.addEventListener("input", () => previewRange(form));
+  // Barcode scanners often send Enter after an ID. Never let it submit the form.
+  fields.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (event.target.name === "first") form.elements.last.focus();
+    else if (form === recordForm) form.elements.printedOn.focus();
+    else form.querySelector("button[type=submit]").focus();
+  });
+}
 element("more").addEventListener("click", lock(async (session) => {
   await loadSnapshot(session, [...cursors, snapshot.records[pageSize - 1].first_serial]);
   if (session === activeUser) showStatus();
@@ -315,60 +448,46 @@ element("copy-next").addEventListener("click", async () => {
   }
 });
 
-for (const name of ["first", "last"]) {
-  recordForm.elements[name].addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    recordForm.elements[name === "first" ? "last" : "printedOn"].focus();
-  });
-}
-
-seriesForm.elements.first.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  seriesForm.elements.last.focus();
-});
-seriesForm.elements.last.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  seriesForm.querySelector("button").focus();
-});
-
 const saveSeries = lock(async (session) => {
-  const { first, last } = seriesForm.elements;
-  const firstSerial = parseBarcode(first.value);
-  const lastSerial = parseBarcode(last.value);
-  if (firstSerial > lastSerial) throw new Error("The last barcode must be at or after the first barcode.");
+  const { start, end, count } = readRange(seriesForm);
 
   showStatus("Saving barcode series…");
   const { error } = await client.from("nvbsp_print_allocations").insert({
-    first_serial: firstSerial, last_serial: lastSerial,
+    first_serial: start, last_serial: end,
   });
   if (session !== activeUser) return;
   if (error) {
     if (["23505", "23P01"].includes(error.code)) {
-      throw new Error("This range overlaps a series already in inventory.");
+      throw new Error("This range overlaps a saved series. Refresh to see the latest inventory.");
     }
+    if (error.code === "42501") throw new Error("Series could not be saved. Check your administrator access and the series inventory setup in Supabase.");
     throw error;
   }
 
   seriesForm.reset();
-  element("incoming-series").open = false;
+  toggleSeriesForm(false);
   recordForm.reset();
   setPrintDate(true);
   snapshot = null;
   renderSnapshot();
-  const message = "Series saved to inventory. " +
-    quantityFormatter.format(lastSerial - firstSerial + 1) + " barcode IDs added.";
+  const message = "Saved " + barcode(start) + " to " + barcode(end) + " (" +
+    quantityFormatter.format(count) + ") in inventory.";
   try {
-    await loadAllocations(session, firstSerial);
+    await loadAllocations(session, start);
     if (session !== activeUser) return;
+    if (selectedSeries()?.first_serial !== start) throw new Error("Series unavailable.");
     await loadSnapshot(session);
   } catch {
     if (session === activeUser) showStatus(message + " Select Refresh to reload the inventory.", true);
     return;
   }
-  if (session === activeUser) showStatus(message);
+  if (session === activeUser) {
+    showStatus(message + " Record each print run after printing.");
+    if (snapshot.next != null) {
+      recordForm.elements.first.value = barcode(snapshot.next);
+      previewRange(recordForm);
+    }
+  }
 });
 seriesForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -377,20 +496,15 @@ seriesForm.addEventListener("submit", (event) => {
 
 const saveRecord = lock(async (session) => {
   if (!snapshot) return;
-  const allocation = allocations.find((entry) => entry.first_serial === Number(allocationSelect.value));
-  const { first, last, printedOn, printedBy, receivedBy, remarks } = recordForm.elements;
-  const firstSerial = parseBarcode(first.value);
-  const lastSerial = last.value.trim() ? parseBarcode(last.value) : firstSerial;
-  if (firstSerial > lastSerial) throw new Error("The last barcode must be at or after the first barcode.");
-  if (firstSerial < allocation.first_serial || lastSerial > allocation.last_serial) {
-    throw new Error("Both barcodes must belong to the selected allocation.");
-  }
+  const allocation = selectedSeries();
+  const { printedOn, printedBy, receivedBy, remarks } = recordForm.elements;
+  const { start, end, count } = readRange(recordForm);
   const printer = printedBy.value.trim();
   if (!printer) throw new Error("Enter the name of the person who printed the barcodes.");
 
   showStatus("Saving print record…");
   const { error } = await client.from("nvbsp_print_records").insert({
-    first_serial: firstSerial, last_serial: lastSerial,
+    first_serial: start, last_serial: end,
     allocation_first: allocation.first_serial, allocation_last: allocation.last_serial,
     printed_on: printedOn.value, printed_by: printer,
     received_by: receivedBy.value.trim() || null, remarks: remarks.value.trim(),
@@ -407,7 +521,6 @@ const saveRecord = lock(async (session) => {
 
   recordForm.reset();
   setPrintDate(true);
-  const count = lastSerial - firstSerial + 1;
   const message = "Recorded " + quantityFormatter.format(count) + (count === 1 ? " barcode." : " barcodes.");
   try {
     await loadSnapshot(session);
