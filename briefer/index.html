@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#142642">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://uqontukbiwjegfbhosti.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Reporting Briefer · NMRBC</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="stylesheet" href="./briefer.css">
+  <script src="../scheduler/public/config.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap flex between">
+      <a class="brand flex" href="../" title="NMRBC dashboard">
+        <img src="./assets/mark.svg" width="34" height="40" alt="">
+        <strong>NMRBC</strong><span>Northern Mindanao Regional Blood Center</span>
+      </a>
+      <nav class="flex">
+        <a class="button ghost" href="../" id="portal"><i data-icon="LayoutGrid"></i> Dashboard</a>
+        <button id="logout" class="ghost" hidden><i data-icon="LogOut"></i> Sign out</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript to open the reporting briefer.</noscript>
+    <div id="sample-note" class="notice flex between" hidden>
+      <span><b>Sample mode</b> · Fictional entries. Changes disappear when you exit or reload.</span>
+      <button id="exit" class="small">Exit sample</button>
+    </div>
+    <header id="intro">
+      <div>
+        <p class="overline">Blood center operations</p>
+        <h1>Reporting briefer</h1>
+        <p class="flex"><i data-icon="CalendarDays"></i><span id="today"></span></p>
+      </div>
+    </header>
+    <div id="layout" class="welcome">
+      <section class="period-controls">
+        <div class="flex between" id="select-head"><h2>Report period</h2><button class="text small" id="reset">Today</button></div>
+        <div id="periods" role="group" aria-label="Report period"></div>
+        <div id="toolbar" class="flex between">
+          <div class="flex period-nav">
+            <button class="icon-only" id="prev" aria-label="Previous period"><i data-icon="ChevronLeft"></i></button>
+            <button id="pick" aria-haspopup="dialog"><i data-icon="CalendarDays"></i><span id="selected"></span><i data-icon="ChevronDown"></i></button>
+            <button class="icon-only" id="next" aria-label="Next period"><i data-icon="ChevronRight"></i></button>
+          </div>
+          <button id="current" class="small ghost">Today</button>
+          <div class="actions flex" hidden>
+            <button class="icon-only" id="reload" aria-label="Refresh report" title="Refresh report"><i data-icon="RefreshCw"></i></button>
+            <button id="print"><i data-icon="Printer"></i>Print</button>
+            <button id="enter" class="primary"><i data-icon="Plus"></i>Enter daily report</button>
+          </div>
+        </div>
+      </section>
+      <section id="login" class="panel">
+        <h2 class="flex"><i data-icon="LockKeyhole"></i>Staff sign-in</h2>
+        <p class="hint">Use your NMRBC Scheduler administrator account.</p>
+        <form id="signin">
+          <label>Email address<input name="email" type="email" placeholder="name@example.com" autocomplete="username" required></label>
+          <label>Password<span class="password">
+            <input name="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
+            <button type="button" class="icon-only ghost" id="reveal" aria-label="Show password"><i data-icon="Eye"></i></button>
+          </span></label>
+          <p id="auth-error" class="error" role="alert" hidden></p>
+          <button id="submit" class="primary" disabled>Sign in <i data-icon="ArrowRight"></i></button>
+        </form>
+        <button class="text" id="sample"><i data-icon="Eye"></i>Explore a sample report</button>
+      </section>
+    </div>
+    <div id="status" role="status" hidden></div>
+    <div id="report" hidden></div>
+  </main>
+  <footer class="wrap flex between"><span>Northern Mindanao Regional Blood Center</span><span>Philippine time · UTC+8</span></footer>
+  <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
