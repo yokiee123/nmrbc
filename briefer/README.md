@@ -4,13 +4,20 @@ Open **NMRBC Reporting Briefer** on the Files Dashboard, or go to `/briefer/` on
 
 ## Staff workflow
 
-1. Select **Daily**, **Weekly**, **Monthly** or **Yearly**. The calendar defaults to today in the Philippines. Use the date button, arrows or current-period shortcut to navigate. A reporting week runs Monday through Sunday.
-2. Sign in with an approved NMRBC Scheduler administrator account. **Explore a sample report** uses fictional entries that disappear on exit or refresh. Keep real information out of the sample.
+1. Select **Daily**, **Weekly**, **Monthly** or **Yearly**. The calendar defaults to today in the Philippines. Use the date button, Previous, Next or the current-period shortcut to navigate. A reporting week runs Monday through Sunday.
+2. Sign in with an approved NMRBC Scheduler administrator account. **View a sample report** uses fictional entries that disappear on exit or refresh. Keep real information out of the sample.
 3. Select **Enter daily report**. A longer view will ask for the day. Enter the available sections. Each section is either complete or blank. Enter **0** for a known zero. The checkboxes for no collections and no releases or endorsements also record confirmed zeros. A dash in a report means the section is missing.
 4. Add one row per collection session. **From Scheduler** offers confirmed MBD events for the date. It suggests the event title, location and assigned staff. Confirm the actual venue, agency, address, members and counts. Expected donors are never counted as actual collections. Omit donor and patient identifiers.
 5. Enter daily throughput at each stage. Use the inventory fields for available units at the time of the count. Enter units released and units endorsed separately for each receiving facility.
 6. Save, or open **Edit daily report** to complete or correct an existing day. Saving creates a new revision. If another staff member has already saved a change, keep a copy of your pending edits, close the editor, refresh and reapply them to the latest report.
-7. Click the collected number to inspect the individual sessions and teams. In period breakdowns, click a month or date for more detail. **Print** includes the donation details and can also save a PDF through the browser. Handle printed staff information as internal material.
+7. Click the collected number to inspect the individual sessions and teams. In period breakdowns, click a month or date for more detail. **Print A4** prints the one-page summary in portrait orientation. Site and team details, full lists and daily or monthly breakdowns stay on screen. The offline preview uses sample numbers and resets when reloaded.
+
+## Reading the sheet
+
+- The four boxes show units collected, samples tested, units released and units in stock. The stock count has its own date. Other figures count work recorded in the selected period.
+- Collection rows combine repeated sessions at the same venue and address. The number of blood drives still counts individual sessions.
+- Long lists show the leading locations and a combined row for the rest. The total includes every row. Open the full list on screen for any shortened names or combined rows.
+- The testing and labelling table covers three of the seven reporting categories. A missing section stays distinct from a confirmed zero.
 
 ## How totals work
 
@@ -33,4 +40,4 @@ From the repository root, run `node --test briefer/tests/report.test.mjs` for da
 
 For a local preview, serve the repository root with `python -m http.server 8000 --bind 127.0.0.1` and open [the briefer](http://127.0.0.1:8000/briefer/). Use sample mode for practice. A real Scheduler sign-in uses the configured database.
 
-The bundled Inter fonts and Lucide icons include their [font license](assets/Inter-OFL.txt) and [icon licenses](assets/Lucide-LICENSE.txt).
+The report uses local system fonts. It requires no external images, icon libraries or font files.

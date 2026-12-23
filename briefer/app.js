@@ -1,5 +1,5 @@
 import { todayPH, shift, bounds, periodLabel, formatDate, examples, summarize } from './report.mjs';
-import { icon, periodButtons, dialogHead, donationDetails, reportView } from './views.mjs';
+import { periodButtons, dialogHead, donationDetails, reportView } from './views.mjs';
 import { openCalendar } from './calendar.mjs';
 import { openEditor } from './entry.mjs';
 
@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const dialog = $('dialog'),
   form = $('signin');
 let nextPoll = 0;
-document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+
 const busyButtons = ['enter', 'print', 'reload'];
 let client,
   adminId = null,
@@ -71,9 +71,9 @@ function showReport(rows) {
   data = summarize(rows);
   $('report').innerHTML = reportView(kind, anchor, today, data, sample);
   const editing = kind === 'daily' && data.days.length > 0;
-  $('enter').innerHTML = editing
-    ? icon('Pencil') + 'Edit daily report'
-    : icon('Plus') + 'Enter daily report';
+  $('enter').textContent = editing
+    ? 'Edit daily report'
+    : 'Enter daily report';
   $('enter').disabled = false;
   $('print').disabled = !data.days.length;
   $('reload').disabled = false;
@@ -132,7 +132,7 @@ $('report').onclick = (e) => {
     dialog.className = 'details';
     dialog.oncancel = null;
     dialog.innerHTML =
-      dialogHead('Blood donation details', periodLabel(kind, anchor)) +
+      dialogHead('Donation sites and teams', periodLabel(kind, anchor)) +
       '<div class="dialog-content">' +
       donationDetails(data.drives) +
       '</div>';
@@ -261,7 +261,7 @@ $('reveal').onclick = () => {
     visible = pass.type === 'password';
   pass.type = visible ? 'text' : 'password';
   $('reveal').setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
-  $('reveal').innerHTML = icon(visible ? 'EyeOff' : 'Eye');
+  $('reveal').textContent = visible ? 'Hide' : 'Show';
 };
 function signedOut(message = '') {
   authId++;

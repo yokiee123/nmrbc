@@ -7,15 +7,19 @@ import {
   sectionCount,
   periodLabel,
 } from './report.mjs';
-import { esc, icon, dialogHead } from './views.mjs';
+import { esc, dialogHead } from './views.mjs';
 
 const repeated = {
   collection: {
     title: 'Donation site',
     add: 'Add donation site',
-    none: 'No collections',
-    strings: { venue: 'Venue', agency: 'Agency', address: 'Address', team: 'MBD team members' },
-    numbers: { collected: 'Total collection', deferred: 'Deferred', unsuccessful: 'Unsuccessful' },
+    none: 'No blood drives',
+    strings: { venue: 'Venue', agency: 'Agency', address: 'Address', team: 'Collection team members' },
+    numbers: {
+      collected: 'Units collected',
+      deferred: 'Donors deferred',
+      unsuccessful: 'Unsuccessful attempts',
+    },
   },
   distribution: {
     title: 'Facility',
@@ -31,7 +35,7 @@ const numberField = (key, label, value, required = false) => `<label>${esc(label
 function rowForm(key, values = {}) {
   const { title, strings, numbers } = repeated[key];
   return `<fieldset class="entry-row">
-    <div class="flex between"><b>${title}</b><button type="button" class="small text remove" data-remove>${icon('Trash2')}Remove</button></div>
+    <div class="flex between"><b>${title}</b><button type="button" class="small text remove" data-remove>Remove</button></div>
     <div class="fields two">
     ${Object.entries(strings)
       .map(
@@ -57,14 +61,14 @@ function group(key, value, sample) {
     const r = repeated[key];
     return `<div class="rows">${(value ?? []).map((row) => rowForm(key, row)).join('')}</div>
       <div class="flex row-tools">
-        <button type="button" data-add="${key}" class="small">${icon('Plus')}${r.add}</button>
-        ${key === 'collection' && !sample ? ' <button type="button" id="scheduled" class="small">' + icon('CalendarCheck') + 'From Scheduler</button>' : ''}
+        <button type="button" data-add="${key}" class="small">${r.add}</button>
+        ${key === 'collection' && !sample ? ' <button type="button" id="scheduled" class="small">From Scheduler</button>' : ''}
         <label class="check" ${value?.length ? 'hidden' : ''}><input type="checkbox" ${value?.length === 0 ? 'checked' : ''}>${r.none}</label>
       </div>
       ${key === 'collection' ? '<div id="scheduled-events" hidden></div>' : ''}`;
   }
   const keys = Object.entries(counts[key]);
-  return `${key === 'inventory' ? '<p class="hint">Enter one snapshot of available units by ABO and Rh type.</p>' : ''}
+  return `${key === 'inventory' ? '<p class="hint">Enter the latest count of available units for each blood type.</p>' : ''}
     <div class="fields ${keys.length === 8 ? 'four' : keys.length === 3 ? 'three' : 'two'}">
     ${keys.map(([name, label]) => numberField(name, label, value?.[name])).join('')}</div>`;
 }
@@ -90,13 +94,13 @@ export function openEditor({ dialog, date, existing, sample, fetchDrives, save, 
   dialog.token = token;
   dialog.className = 'editor';
   dialog.innerHTML = `<form id="entry" autocomplete="off">
-    ${dialogHead((sample ? 'Sample · ' : '') + (editing ? 'Edit' : 'Enter') + ' daily report', periodLabel('daily', date))}
+    ${dialogHead((sample ? 'Sample | ' : '') + (editing ? 'Edit' : 'Enter') + ' daily report', periodLabel('daily', date))}
     <div class="dialog-content">
       <p class="help">Leave an entire section blank if it hasn’t been reported. Enter 0 for a confirmed zero. Use site and team details only. Omit donor and patient information.</p>
       ${Object.entries(sections)
         .map(
-          ([key, [title, symbol]], i) => `<section class="group" data-section="${key}">
-        <div class="flex between group-title"><h3 class="flex"><span class="badge ${key}">${icon(symbol)}</span>${i + 1}. ${esc(title)}</h3>
+          ([key, [title]], i) => `<section class="group" data-section="${key}">
+        <div class="flex between group-title"><h3 class="flex">${i + 1}. ${esc(title)}</h3>
         ${repeated[key] ? '' : '<button type="button" class="small text zeros" data-zero>Fill blanks with 0</button>'}</div>
         ${group(key, prev[key], sample)}</section>`,
         )
@@ -105,7 +109,7 @@ export function openEditor({ dialog, date, existing, sample, fetchDrives, save, 
     <div class="dialog-bottom"><p role="alert" class="error" hidden></p>
       <div class="flex between"><span class="hint" id="entry-state"></span>
         <div class="flex"><button type="button" data-close>Cancel</button>
-        <button type="submit" class="primary">${icon('Check')}${sample ? 'Save sample' : editing ? 'Save changes' : 'Save report'}</button></div>
+        <button type="submit" class="primary">${sample ? 'Save sample' : editing ? 'Save changes' : 'Save report'}</button></div>
       </div>
     </div></form>`;
   const form = dialog.querySelector('form'),
@@ -168,10 +172,10 @@ export function openEditor({ dialog, date, existing, sample, fetchDrives, save, 
       events = await fetchDrives(date);
       if (dialog.token !== token) return;
       if (!events.length)
-        box.textContent = 'No confirmed MBD events on this day. You can add a site manually.';
+        box.textContent = 'No confirmed blood drives on this day. You can add a site manually.';
       else
         box.innerHTML = `<p>Choose a scheduled drive. Confirm the venue, address and actual team, then enter the counts.</p>
-        ${events.map((event, i) => `<button type="button" data-import="${i}" class="small">${icon('Plus')}${esc(event.venue)} · ${esc(event.address)}</button>`).join('')}`;
+        ${events.map((event, i) => `<button type="button" data-import="${i}" class="small">${esc(event.venue)} · ${esc(event.address)}</button>`).join('')}`;
     } catch {
       box.textContent = 'Scheduler unavailable. You can still add a site manually.';
     } finally {

@@ -1,26 +1,26 @@
 // All report keys are calendar dates in Manila. Use UTC for arithmetic on
 // those dates so that a viewer's local time zone cannot shift a reporting day.
 export const periods = {
-  daily: ['Daily', 'Calendar1'],
-  weekly: ['Weekly', 'CalendarRange'],
-  monthly: ['Monthly', 'CalendarDays'],
-  yearly: ['Yearly', 'ChartNoAxesColumn'],
+  daily: ['Daily'],
+  weekly: ['Weekly'],
+  monthly: ['Monthly'],
+  yearly: ['Yearly'],
 };
 export const types = ['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'];
 export const sections = {
-  collection: ['Blood collection', 'Droplet'],
-  components: ['Blood component preparation', 'Layers3'],
-  testing: ['Blood testing', 'TestTubes'],
-  nat: ['Nucleic acid testing', 'Dna'],
-  labelling: ['Blood labelling', 'Tags'],
-  inventory: ['Inventory & storage', 'Warehouse'],
-  distribution: ['Releasing & distribution', 'Truck'],
+  collection: ['Blood collection'],
+  components: ['Blood components prepared'],
+  testing: ['Blood testing'],
+  nat: ['Nucleic acid testing'],
+  labelling: ['Blood labelling'],
+  inventory: ['Available blood by type'],
+  distribution: ['Distribution to facilities'],
 };
 export const counts = {
-  components: { prbc: 'PRBC', plasma: 'Plasma', platelets: 'Platelet concentrate' },
-  testing: { tested: 'Samples tested', ready: 'Ready for next stage' },
-  nat: { processed: 'NAT processed', validated: 'NAT validated' },
-  labelling: { labelled: 'Units labelled', ready: 'Ready for storage & distribution' },
+  components: { prbc: 'Packed red blood cells', plasma: 'Plasma', platelets: 'Platelet concentrates' },
+  testing: { tested: 'Samples tested', ready: 'Ready for the next step' },
+  nat: { processed: 'Tests processed', validated: 'Results verified' },
+  labelling: { labelled: 'Units labelled', ready: 'Ready for storage and distribution' },
   inventory: Object.fromEntries(types.map((t) => [t, t])),
 };
 export const dateOf = (iso) => new Date(iso + 'T00:00:00Z');
@@ -62,7 +62,9 @@ export function periodLabel(kind, anchor) {
   const left =
     a.slice(0, 4) === b.slice(0, 4) ? formatDate(a, { month: 'short', day: 'numeric' }) : formatDate(a);
   const right =
-    a.slice(0, 7) === b.slice(0, 7) ? b.slice(8).replace(/^0/, '') + ', ' + b.slice(0, 4) : formatDate(b);
+    a.slice(0, 7) === b.slice(0, 7)
+      ? b.slice(8).replace(/^0/, '') + ', ' + b.slice(0, 4)
+      : formatDate(b);
   return left + ' – ' + right;
 }
 export function emptyReport() {

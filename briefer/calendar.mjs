@@ -1,5 +1,5 @@
 import { periods, bounds, shift, dateOf, dates, formatDate, periodLabel } from './report.mjs';
-import { dialogHead, icon } from './views.mjs';
+import { dialogHead } from './views.mjs';
 
 export function openCalendar(
   dialog,
@@ -48,8 +48,8 @@ export function openCalendar(
       dialogHead(label, kind === 'weekly' ? 'Select any date in a Monday–Sunday week.' : '') +
       `
       <div class="calendar-body">
-      <div class="flex between"><button data-step="-1" aria-label="Earlier" class="icon-only" ${start <= min ? 'disabled' : ''}>${icon('ChevronLeft')}</button>
-      <h3>${heading}</h3><button data-step="1" aria-label="Later" class="icon-only" ${end >= max ? 'disabled' : ''}>${icon('ChevronRight')}</button></div>
+      <div class="flex between"><button data-step="-1" aria-label="Earlier" class="small" ${start <= min ? 'disabled' : ''}>Back</button>
+      <h3>${heading}</h3><button data-step="1" aria-label="Later" class="small" ${end >= max ? 'disabled' : ''}>Next</button></div>
       <div class="cal-grid ${years || months ? 'broad' : ''}">${content}</div>
       <div class="flex between"><button type="button" class="text small" data-day="${today}" ${max < today ? 'hidden' : ''}>${kind === 'daily' ? 'Today' : 'Current ' + periods[kind][0].toLowerCase().replace(/ly$/, '')}</button>
       <label class="jump">Jump to <input type="number" min="${min.slice(0, 4)}" max="${max.slice(0, 4)}" step="1" aria-label="Jump to year" value="${year}"></label></div></div>`;
