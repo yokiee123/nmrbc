@@ -26,7 +26,11 @@ Open **NMRBC Reporting Briefer** on the Files Dashboard, or go to `/briefer/` on
 - The facility table combines names that differ only by capitalization or extra spaces. Released and endorsed quantities stay separate.
 - Today's daily report checks for changes every three minutes while visible and outside a dialog. The refresh button reloads any period. Automatic polling skips historical and longer views.
 
-## Integration
+## Standalone deployment
+
+The dedicated Vercel project builds from the repository root. Set the framework to Other, skip dependency installation, run `node briefer/build-standalone.mjs`, and serve `briefer/dist`. Both `/` and `/briefer/` open the same report. The Dashboard button returns to the existing NMRBC site. The build copies the report modules and the browser SDK, and writes only the public Supabase URL and publishable key. It excludes the other applications, SQL, and tests.
+
+## Integration with the original dashboard
 
 The static site uses the existing `scheduler/public/config.js` and bundled Supabase client. Serve the repository root as the site root so the dashboard, `/briefer/` and `/scheduler/public/` remain siblings. The existing Vercel project can serve these files without a new build command. No separate project, new client key or administrator list is needed.
 
