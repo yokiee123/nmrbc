@@ -2,15 +2,16 @@ import { todayPH, shift, bounds, periodLabel, formatDate, examples, summarize } 
 import { periodButtons, dialogHead, donationDetails, reportView } from './views.mjs';
 import { openCalendar } from './calendar.mjs';
 import { openEditor } from './entry.mjs';
+import { setupAccounts } from './accounts.mjs';
 
 const $ = (id) => document.getElementById(id);
 const dialog = $('dialog'),
-  form = $('signin');
+  login = $('login');
 let nextPoll = 0;
 
 const busyButtons = ['enter', 'print', 'reload'];
 let client,
-  adminId = null,
+  access = null,
   today = todayPH(),
   anchor = today,
   kind = 'daily',
@@ -18,7 +19,6 @@ let client,
 let sample = false,
   sampleRows = [],
   requestId = 0,
-  authId = 0,
   toastTimer;
 function showText(el, text = '') {
   el.textContent = text;
@@ -37,44 +37,35 @@ function closeDialog() {
 }
 function setControls() {
   today = todayPH();
-  const opened = !!adminId || sample;
-  $('today').textContent = formatDate(today, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  $('layout').classList.toggle('welcome', !opened);
-  document.body.classList.toggle('signed', opened);
-  $('login').hidden = opened;
-  $('report').hidden = !opened;
   $('sample-note').hidden = !sample;
-  $('logout').hidden = !adminId || sample;
-  document.querySelector('.actions').hidden = !opened;
+  $('logout').hidden = !access || sample;
+  $('accounts').hidden = access?.role !== 'admin' || sample;
+  $('open-login').hidden = !!access || sample;
+  $('enter').hidden = !access && !sample;
   const [a, b] = bounds(kind, anchor);
   $('periods').innerHTML = periodButtons(kind, anchor);
   $('selected').textContent = periodLabel(kind, anchor);
   $('pick').setAttribute('aria-label', 'Choose reporting period, ' + periodLabel(kind, anchor));
   $('prev').disabled = a <= '1900-01-01';
   $('next').disabled = b >= today;
-  $('current').hidden = !opened;
-  $('reset').hidden = opened;
-  for (const btn of [$('reset'), $('current')]) {
-    btn.textContent = { daily: 'Today', weekly: 'This week', monthly: 'This month', yearly: 'This year' }[
-      kind
-    ];
-    btn.disabled = a <= today && b >= today;
-  }
+  $('current').textContent = {
+    daily: 'Today',
+    weekly: 'This week',
+    monthly: 'This month',
+    yearly: 'This year',
+  }[kind];
+  $('current').disabled = a <= today && b >= today;
+}
+function getPeriod(a, b) {
+  return client.rpc(access ? 'briefer_period' : 'briefer_live', { p_start: a, p_end: b });
 }
 function showReport(rows) {
   nextPoll = Date.now() + 180000;
   data = summarize(rows);
   $('report').innerHTML = reportView(kind, anchor, today, data, sample);
   const editing = kind === 'daily' && data.days.length > 0;
-  $('enter').textContent = editing
-    ? 'Edit daily report'
-    : 'Enter daily report';
-  $('enter').disabled = false;
+  $('enter').textContent = editing ? 'Edit daily report' : 'Enter daily report';
+  $('enter').disabled = !access && !sample;
   $('print').disabled = !data.days.length;
   $('reload').disabled = false;
   showText($('status'));
@@ -85,21 +76,21 @@ async function refresh() {
   data = null;
   $('report').replaceChildren();
   showText($('status'));
-  if (!sample && !adminId) return;
+  if (!sample && !client) return;
   busyButtons.forEach((b) => ($(b).disabled = true));
   const [a, b] = bounds(kind, anchor);
   try {
     if (sample) return showReport(sampleRows.filter((r) => r.report_date >= a && r.report_date <= b));
     showText($('status'), 'Loading reports…');
-    const response = await client.rpc('briefer_period', { p_start: a, p_end: b });
+    const response = await getPeriod(a, b);
     if (id !== requestId) return;
     if (response.error) throw response.error;
     if (!Array.isArray(response.data)) throw new Error('Missing response');
     showReport(response.data);
   } catch (err) {
     if (id !== requestId) return;
-    if (err.code === '42501' || err.code === 'PGRST301') {
-      signedOut('Your access has changed. Sign in again with an approved account.');
+    if (access && (err.code === '42501' || err.code === 'PGRST301')) {
+      accounts.endSession('Your access has changed. Sign in again to check your account.');
       return;
     }
     $('reload').disabled = false;
@@ -118,7 +109,7 @@ $('periods').onclick = (e) => {
 };
 $('prev').onclick = () => openPeriod(kind, shift(bounds(kind, anchor)[0], -1));
 $('next').onclick = () => openPeriod(kind, shift(bounds(kind, anchor)[1], 1));
-$('reset').onclick = $('current').onclick = () => openPeriod(kind, todayPH());
+$('current').onclick = () => openPeriod(kind, todayPH());
 $('pick').onclick = () =>
   openCalendar(dialog, { kind, anchor, today: todayPH(), choose: (day) => openPeriod(kind, day) });
 $('reload').onclick = refresh;
@@ -139,7 +130,7 @@ $('report').onclick = (e) => {
     dialog.querySelector('[data-close]').onclick = closeDialog;
     dialog.showModal();
     dialog.querySelector('.dialog-content').scrollTop = 0;
-  } else if (e.target.closest('#first')) selectEntry();
+  }
 };
 
 async function queryRows(query) {
@@ -193,7 +184,7 @@ async function save(input) {
     sampleRows.push(row);
     return row;
   }
-  if (!adminId) throw new Error('Session expired');
+  if (!access) throw new Error('Session expired');
   return queryRows(
     client
       .from('briefer_reports')
@@ -209,7 +200,7 @@ function edit(date) {
     date,
     existing,
     sample,
-    fetchDrives,
+    fetchDrives: access?.role === 'admin' ? fetchDrives : null,
     save,
     onCancel: closeDialog,
     onDone: (row) => {
@@ -220,7 +211,7 @@ function edit(date) {
   });
 }
 function selectEntry() {
-  if (!data) return;
+  if (!data || (!access && !sample)) return;
   if (kind === 'daily') return edit(anchor);
   const [min, end] = bounds(kind, anchor),
     max = end > today ? today : end;
@@ -235,10 +226,8 @@ function selectEntry() {
   });
 }
 $('enter').onclick = selectEntry;
-$('sample').onclick = () => {
-  if (adminId) return;
-  form.reset();
-  if (form.elements.password.type === 'text') $('reveal').click();
+function showSample() {
+  if (access) return;
   sample = true;
   sampleRows = examples(todayPH());
   if (
@@ -249,124 +238,52 @@ $('sample').onclick = () => {
     sampleRows = examples(anchor);
   }
   refresh();
-};
+}
 $('exit').onclick = () => {
   sample = false;
   sampleRows = [];
   closeDialog();
   openPeriod('daily', todayPH());
 };
-$('reveal').onclick = () => {
-  const pass = form.elements.password,
-    visible = pass.type === 'password';
-  pass.type = visible ? 'text' : 'password';
-  $('reveal').setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
-  $('reveal').textContent = visible ? 'Hide' : 'Show';
-};
-function signedOut(message = '') {
-  authId++;
-  adminId = null;
-  if (!sample) {
-    closeDialog();
-    refresh();
-  }
-  showText($('auth-error'), message);
-  form.reset();
-  if (form.elements.password.type === 'text') $('reveal').click();
-}
-async function verify(session) {
-  const seq = ++authId;
-  if (!session) {
-    signedOut();
-    return;
-  }
-  try {
-    const { data: ok, error } = await client.rpc('scheduler_is_admin');
-    if (seq !== authId) return;
-    if (error) throw error;
-    if (!ok) {
-      signedOut('Only approved Scheduler administrators can access these reports.');
-      return;
-    }
-    adminId = session.user.id;
-    showText($('auth-error'));
-    if (!sample) await refresh();
-  } catch {
-    if (seq === authId)
-      signedOut('Unable to verify your account. Check your connection and sign in again.');
-  }
-}
-form.onsubmit = async (e) => {
-  e.preventDefault();
-  if (!client || $('submit').disabled) return;
-  $('submit').disabled = true;
-  $('sample').disabled = true;
-  showText($('auth-error'));
-  try {
-    const { data, error } = await client.auth.signInWithPassword({
-      email: form.elements.email.value.trim(),
-      password: form.elements.password.value,
-    });
-    if (error) throw error;
-    await verify(data.session);
-    if (form.elements.password.type === 'text') $('reveal').click();
-  } catch (err) {
-    showText(
-      $('auth-error'),
-      err.status === 400
-        ? 'Sign-in failed. Check your email and password.'
-        : 'Unable to sign in. Check your connection and try again.',
-    );
-  } finally {
-    form.elements.password.value = '';
-    $('submit').disabled = false;
-    $('sample').disabled = false;
-  }
-};
-$('logout').onclick = async () => {
-  signedOut();
-  $('submit').disabled = true;
-  try {
-    const { error } = await client.auth.signOut({ scope: 'local' });
-    if (error) throw error;
-  } catch {
-    showText(
-      $('auth-error'),
-      'Sign-out could not be confirmed. Reconnect and reload to check your session.',
-    );
-  } finally {
-    $('submit').disabled = false;
-  }
-};
+let accounts;
 async function connect() {
   try {
     const { createClient } = await import('../scheduler/public/vendor/supabase.js');
     const config = window.SCHEDULER_CONFIG;
     client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
-      auth: { detectSessionInUrl: false },
+      auth: { detectSessionInUrl: false, storageKey: 'nmrbc-briefer-auth-v1' },
     });
-    client.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') signedOut();
-      if (event === 'SIGNED_IN' && session && adminId && session.user.id !== adminId)
-        signedOut('The signed-in account changed. Reload to continue.');
+    accounts = setupAccounts({
+      client,
+      showSample,
+      toast,
+      showText,
+      onAccess(next) {
+        if (access === next) return;
+        access = next;
+        if (!sample) {
+          closeDialog();
+          refresh();
+        }
+      },
     });
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    if (data.session) await verify(data.session);
-    $('submit').disabled = false;
+    $('open-login').disabled = false;
+    refresh();
+    window.addEventListener('hashchange', () => {
+      if (location.hash.startsWith('#setup=')) accounts.restore();
+    });
+    accounts.restore();
   } catch {
-    showText(
-      $('auth-error'),
-      'Could not connect to the NMRBC sign-in service. Reload the page to retry.',
-    );
+    showText($('status'), 'Could not connect to the Briefer. Reload the page to try again.');
   }
 }
 setControls();
+$('open-login').disabled = true;
 connect();
 // Recheck the open day every three minutes while the page is visible.
 // Ignore a response if the operator has started editing or navigating.
 async function checkCurrentDay() {
-  if (document.hidden || dialog.open) return;
+  if (document.hidden || dialog.open || login.open || !client) return;
   const now = todayPH();
   if (now !== today && !dialog.open) {
     const follow = anchor === today;
@@ -374,14 +291,14 @@ async function checkCurrentDay() {
     if (follow) anchor = now;
     return refresh();
   }
-  if (!adminId || sample || !data || kind !== 'daily' || anchor !== now || Date.now() < nextPoll) return;
+  if (sample || !data || kind !== 'daily' || anchor !== now || Date.now() < nextPoll) return;
   nextPoll = Date.now() + 180000;
   const before = data;
   const id = requestId;
-  const response = await client.rpc('briefer_period', { p_start: now, p_end: now });
+  const response = await getPeriod(now, now);
   if (id !== requestId || data !== before || dialog.open) return;
-  if (response.error?.code === '42501' || response.error?.code === 'PGRST301') {
-    signedOut('Your access has changed. Sign in again with an approved account.');
+  if (access && (response.error?.code === '42501' || response.error?.code === 'PGRST301')) {
+    accounts.endSession('Your access has changed. Sign in again to check your account.');
   } else if (response.error || !Array.isArray(response.data)) {
     showText($('status'), 'Automatic refresh failed. Showing the last loaded report.');
   } else if (response.data[0]?.revision !== before.days[0]?.revision) {

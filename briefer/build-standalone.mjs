@@ -9,6 +9,7 @@ const repo = dirname(source);
 const out = join(source, 'dist');
 const assets = [
   'briefer/app.js',
+  'briefer/accounts.mjs',
   'briefer/briefer.css',
   'briefer/calendar.mjs',
   'briefer/entry.mjs',

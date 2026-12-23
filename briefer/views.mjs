@@ -207,26 +207,26 @@ function collection({ report: r, drives, coverage: c }, expected, limit, sites) 
     )
   );
 }
-function preparation({ report: r, coverage: c }, expected) {
+function preparation({ report: r, coverage: c }, expected, blank) {
   const v = r.components;
   const h = title('Blood components prepared', coverage(c.components, expected));
-  if (!v) return h + note('No figures reported for blood preparation.');
+  if (!v && !blank) return h + note('No figures reported for blood preparation.');
   return (
     h +
     `<table class="components" aria-label="Units of blood components prepared">
     <thead><tr><th scope="col">Packed red blood cells</th><th scope="col">Plasma</th><th scope="col">Platelet concentrates</th><th scope="col">Total units</th></tr></thead>
-    <tbody><tr><td>${num(v.prbc)}</td><td>${num(v.plasma)}</td><td>${num(v.platelets)}</td><td><b>${num(total(v))}</b></td></tr></tbody></table>` +
+    <tbody><tr><td>${num(v?.prbc)}</td><td>${num(v?.plasma)}</td><td>${num(v?.platelets)}</td><td><b>${num(total(v))}</b></td></tr></tbody></table>` +
     note('One donation can provide red blood cells, plasma and platelets.')
   );
 }
 
-function laboratory({ report: r, coverage: c }, expected) {
+function laboratory({ report: r, coverage: c }, expected, blank) {
   const t = r.testing,
     n = r.nat,
     l = r.labelling;
   const same = c.testing === c.nat && c.testing === c.labelling;
   const h = title('Testing and labelling', same ? coverage(c.testing, expected) : '');
-  if (!t && !n && !l) return h + note('No testing or labelling figures reported.');
+  if (!blank && !t && !n && !l) return h + note('No testing or labelling figures reported.');
   function row(label, key, first, second) {
     const partial = !same && coverage(c[key], expected);
     return `<tr><th scope="row">${label}${partial ? `<small>${partial}</small>` : ''}</th>${
@@ -248,29 +248,28 @@ function laboratory({ report: r, coverage: c }, expected) {
   );
 }
 
-function inventory({ report: r, stockDate }) {
+function inventory({ report: r, stockDate }, blank) {
   const v = r.inventory;
   const h = title('Available blood by type', v ? 'Stock count on ' + shortDate(stockDate) : '');
-  if (!v) return h + note('No stock count reported for this period.');
+  if (!v && !blank) return h + note('No stock count reported for this period.');
   const groups = ['O', 'A', 'B', 'AB'];
   function line(sign, label) {
-    const counts = groups.map((g) => v[g + sign]);
+    const counts = groups.map((g) => v?.[g + sign]);
     return `<tr><th scope="row">${label}</th>${counts.map((v) => `<td>${num(v)}</td>`).join('')}
-      <td><b>${num(total(counts))}</b></td></tr>`;
+      <td><b>${num(v ? total(counts) : null)}</b></td></tr>`;
   }
   return (
     h +
     `<table class="stock" aria-label="Available units by blood type">
     <thead><tr><th scope="col">Blood type</th>${groups.map((g) => `<th scope="col">${g}</th>`).join('')}<th scope="col">Total units</th></tr></thead>
     <tbody>${line('+', 'Positive (+)')}${line('-', 'Negative (-)')}</tbody>
-    <tfoot><tr><th scope="row">Total</th>${groups.map((g) => `<td>${num(v[g + '+'] + v[g + '-'])}</td>`).join('')}<td>${num(total(v))}</td></tr></tfoot></table>`
+    <tfoot><tr><th scope="row">Total</th>${groups.map((g) => `<td>${num(v ? v[g + '+'] + v[g + '-'] : null)}</td>`).join('')}<td>${num(total(v))}</td></tr></tfoot></table>`
   );
 }
 function distribution({ report: r, facilities, coverage: c }, expected, limit) {
   const h = title('Distribution to facilities', coverage(c.distribution, expected));
   if (!r.distribution) return h + note('No distribution figures reported.');
-  if (!facilities.length)
-    return h + note('No releases or endorsements recorded on the reported dates.');
+  if (!facilities.length) return h + note('No releases or endorsements recorded on the reported dates.');
   return (
     h +
     locationTable(
@@ -338,10 +337,32 @@ export function reportView(kind, anchor, today, data, sample) {
     ${!daily && day ? `<p class="scope">Figures cover ${data.days.length} of ${expected} days through ${shortDate(last)}.</p>` : ''}
   </header>`;
   const breakdown = daily ? '' : calendarTable(kind, days, data);
-  if (!day)
+  if (!day) {
+    const empty = { name: '—' };
     return `<article class="sheet">${head}
-    <section class="empty"><h2>No report for this period</h2>
-    <button class="screen" id="first">Enter daily report</button></section></article>${breakdown}`;
+      <p class="no-data">No report saved for this period. Dashes mean figures are unavailable.</p>
+      ${keyFigures(data, last)}
+      <section>${title('Blood collection')}${locationTable(
+        [empty],
+        {},
+        ['collected', 'deferred', 'unsuccessful'],
+        ['Collection site', 'Units collected', 'Donors deferred', 'Unsuccessful attempts'],
+        'sites',
+        1,
+      )}</section>
+      <section>${preparation(data, expected, true)}</section>
+      <section>${laboratory(data, expected, true)}</section>
+      <section>${inventory(data, true)}</section>
+      <section>${title('Distribution to facilities')}${locationTable(
+        [empty],
+        {},
+        ['released', 'endorsed'],
+        ['Receiving facility', 'Units released', 'Units endorsed'],
+        'facilities',
+        1,
+      )}</section>
+    </article>${breakdown}`;
+  }
   const maximum = Math.max(...Object.values(data.report).flatMap((r) => Object.values(r ?? {})));
   const wide = maximum >= 10000000;
   const sites = bySite(data.drives);

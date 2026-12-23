@@ -14,8 +14,10 @@
 <body>
   <header class="mast wrap flex between">
     <a class="brand" href="../">Northern Mindanao Regional Blood Center</a>
-    <nav class="flex">
-      <a class="button" href="../" id="portal">Dashboard</a>
+    <nav class="flex" aria-label="Staff and dashboard">
+      <a class="button" href="../" id="portal">Back to dashboard</a>
+      <button id="accounts" aria-haspopup="dialog" hidden>Accounts</button>
+      <button id="open-login" aria-haspopup="dialog">Sign in</button>
       <button id="logout" hidden>Sign out</button>
     </nav>
   </header>
@@ -25,22 +27,14 @@
       <span><b>Sample data.</b> Changes last until you exit or reload.</span>
       <button id="exit" class="text">Exit sample</button>
     </div>
-    <header id="intro">
-      <h1>Blood supply briefer</h1>
-      <p id="today"></p>
-    </header>
-    <div id="layout" class="welcome">
+    <div id="layout">
       <section class="period-controls" aria-label="Report controls">
-        <div class="flex between" id="select-head">
-          <h2>Report period</h2>
-          <button class="text" id="reset">Today</button>
-        </div>
         <div class="flex between tool-row">
           <div id="periods" role="group" aria-label="Report period"></div>
-          <div class="actions flex" hidden>
-            <button id="reload">Refresh</button>
-            <button id="enter">Enter daily report</button>
-            <button id="print" class="primary">Print A4</button>
+          <div class="actions flex">
+            <button id="reload" disabled>Refresh</button>
+            <button id="enter" hidden disabled>Enter daily report</button>
+            <button id="print" class="primary" disabled>Print A4</button>
           </div>
         </div>
         <div id="toolbar" class="flex">
@@ -52,24 +46,11 @@
           <button id="current" class="text">Today</button>
         </div>
       </section>
-      <section id="login">
-        <h2>Staff sign-in</h2>
-        <p class="hint">Use your NMRBC Scheduler administrator account.</p>
-        <form id="signin">
-          <label>Email address<input name="email" type="email" autocomplete="username" required></label>
-          <label>Password<span class="password">
-            <input name="password" type="password" autocomplete="current-password" required>
-            <button type="button" id="reveal" aria-label="Show password">Show</button>
-          </span></label>
-          <p id="auth-error" class="error" role="alert" hidden></p>
-          <button id="submit" class="primary" disabled>Sign in</button>
-        </form>
-        <button class="text" id="sample">View a sample report</button>
-      </section>
     </div>
     <div id="status" role="status" hidden></div>
-    <div id="report" hidden></div>
+    <div id="report"></div>
   </main>
+  <dialog id="login" aria-labelledby="login-heading"></dialog>
   <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
   <div id="toast" role="status" hidden></div>
 </body>

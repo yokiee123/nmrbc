@@ -56,13 +56,13 @@ function rowForm(key, values = {}) {
       .map(([f, l]) => numberField(f, l, values[f], true))
       .join('')}</div></fieldset>`;
 }
-function group(key, value, sample) {
+function group(key, value, allowImport) {
   if (repeated[key]) {
     const r = repeated[key];
     return `<div class="rows">${(value ?? []).map((row) => rowForm(key, row)).join('')}</div>
       <div class="flex row-tools">
         <button type="button" data-add="${key}" class="small">${r.add}</button>
-        ${key === 'collection' && !sample ? ' <button type="button" id="scheduled" class="small">From Scheduler</button>' : ''}
+        ${key === 'collection' && allowImport ? ' <button type="button" id="scheduled" class="small">From Scheduler</button>' : ''}
         <label class="check" ${value?.length ? 'hidden' : ''}><input type="checkbox" ${value?.length === 0 ? 'checked' : ''}>${r.none}</label>
       </div>
       ${key === 'collection' ? '<div id="scheduled-events" hidden></div>' : ''}`;
@@ -96,13 +96,13 @@ export function openEditor({ dialog, date, existing, sample, fetchDrives, save, 
   dialog.innerHTML = `<form id="entry" autocomplete="off">
     ${dialogHead((sample ? 'Sample | ' : '') + (editing ? 'Edit' : 'Enter') + ' daily report', periodLabel('daily', date))}
     <div class="dialog-content">
-      <p class="help">Leave an entire section blank if it hasn’t been reported. Enter 0 for a confirmed zero. Use site and team details only. Omit donor and patient information.</p>
+      <p class="help">Leave an entire section blank if it hasn’t been reported. Enter 0 for a confirmed zero. ${sample ? 'Use fictional details only.' : '<b>Saving publishes this report, including sites and teams, to anyone with the link.</b>'} Keep donor and patient information out of the report.</p>
       ${Object.entries(sections)
         .map(
           ([key, [title]], i) => `<section class="group" data-section="${key}">
         <div class="flex between group-title"><h3 class="flex">${i + 1}. ${esc(title)}</h3>
         ${repeated[key] ? '' : '<button type="button" class="small text zeros" data-zero>Fill blanks with 0</button>'}</div>
-        ${group(key, prev[key], sample)}</section>`,
+        ${group(key, prev[key], !sample && !!fetchDrives)}</section>`,
         )
         .join('')}
     </div>
